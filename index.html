@@ -1317,6 +1317,33 @@
             word-break: break-all;
         }
 
+        .code-box {
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: 0.14em;
+            text-align: center;
+            padding: 13px 12px;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius);
+            background-color: var(--bg-subtle);
+            color: var(--ink-primary);
+            user-select: all;
+            -webkit-user-select: all;
+            margin: 8px 0 12px;
+        }
+
+        .code-input {
+            font-family: var(--font-mono);
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            text-align: center;
+            height: 44px;
+        }
+
         /* Lightbox */
         .lightbox-card {
             width: 100%;
@@ -1454,6 +1481,7 @@
                     <button type="button" id="room-freeze-btn" class="nav-btn coord-only" style="display:none;">Close</button>
                     <button type="button" id="reset-btn" class="nav-btn is-danger coord-only" style="display:none;">Reset</button>
                     <button type="button" id="same-roster-btn" class="nav-btn coord-only" style="display:none;">New Event</button>
+                    <button type="button" id="access-btn" class="nav-btn">Access</button>
                     <button type="button" id="help-btn" class="nav-btn" aria-label="Help">?</button>
                 </div>
             </div>
@@ -1970,6 +1998,56 @@
         </div>
     </div>
 
+    <!-- 9b. Coordinator Access Modal (Secret Code & Co-Coordinators) -->
+    <div id="access-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="access-modal-title">
+        <div class="modal-card" style="max-width:440px;">
+            <div id="access-modal-eyebrow" class="modal-eyebrow">Coordinator Access</div>
+            <h2 id="access-modal-title" class="modal-title">Coordinator Code</h2>
+
+            <div id="access-panel-demo" style="display:none;">
+                <p class="modal-desc">Demo Mode runs locally on this device and has no server code. Create a real roll call room to generate a private Coordinator Code.</p>
+                <div class="modal-footer end-only">
+                    <button type="button" id="access-demo-close-btn" class="btn btn-primary">Close</button>
+                </div>
+            </div>
+
+            <div id="access-panel-coord" style="display:none;">
+                <p id="access-coord-desc" class="modal-desc">Save this code to regain control if you switch phones or clear browser data, or share it privately with a co-coordinator. Do not post it in the cadets' group.</p>
+                <div id="access-code-display" class="code-box">Loading...</div>
+                <div id="access-coord-actions" class="share-stack">
+                    <button type="button" id="access-copy-code-btn" class="btn btn-primary btn-block">Copy Code</button>
+                    <button type="button" id="access-rotate-btn" class="btn btn-block">Rotate Code</button>
+                </div>
+                <div id="access-generate-wrap" class="share-stack" style="display:none;">
+                    <button type="button" id="access-generate-btn" class="btn btn-primary btn-block">Generate Coordinator Code</button>
+                </div>
+                <div id="access-coord-hint" class="field-hint">Rotating generates a new code for future co-coordinators; existing co-coordinators keep access.</div>
+                <div id="access-coord-error" class="form-error" role="alert"></div>
+                <div class="modal-footer">
+                    <button type="button" id="access-leave-btn" class="text-link-btn" style="display:none;">Leave Coordinator Role</button>
+                    <div class="modal-actions" style="margin-left:auto;">
+                        <button type="button" id="access-coord-close-btn" class="btn">Close</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="access-panel-unlock" style="display:none;">
+                <p class="modal-desc">Enter the room's 8-character Coordinator Code to edit the roster, close roll call, view proofs, and export the Absentees PDF.</p>
+                <div class="field-group">
+                    <label for="access-code-input" class="field-label">Coordinator Code</label>
+                    <input type="text" id="access-code-input" class="input code-input" maxlength="24" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false">
+                </div>
+                <div id="access-unlock-error" class="form-error" role="alert"></div>
+                <div class="modal-footer end-only">
+                    <div class="modal-actions">
+                        <button type="button" id="access-unlock-cancel-btn" class="btn">Cancel</button>
+                        <button type="button" id="access-unlock-submit-btn" class="btn btn-primary">Unlock</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 10. 3-Step Help Modal -->
     <div id="help-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
         <div class="modal-card">
@@ -2036,6 +2114,33 @@
         const PINNED_CADET_PREFIX = 'fallin_pinned_v1_';
         const DOUBLE_TAP_MS = 280;
         const MAX_PROOF_CHARS = 700000;
+        const ACCESS_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+        function generateAccessCode() {
+            const len = 8;
+            let out = '';
+            if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+                const buf = new Uint32Array(len);
+                window.crypto.getRandomValues(buf);
+                for (let i = 0; i < len; i++) {
+                    out += ACCESS_CODE_ALPHABET.charAt(buf[i] % ACCESS_CODE_ALPHABET.length);
+                }
+            } else {
+                for (let i = 0; i < len; i++) {
+                    out += ACCESS_CODE_ALPHABET.charAt(Math.floor(Math.random() * ACCESS_CODE_ALPHABET.length));
+                }
+            }
+            return out;
+        }
+
+        function normalizeAccessCode(raw) {
+            return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        }
+
+        function formatAccessCode(code) {
+            const clean = normalizeAccessCode(code);
+            return clean.length === 8 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
+        }
 
         /* ======================================================================
            Official Indian NCC Rank Regex (Army, Navy, Air Wings)
@@ -2308,12 +2413,17 @@
         let roomData = null;
         let entriesMap = {};
         let proofsMap = {}; // ONLY populated for coordinator or demo room
+        let isCoCoord = false;
+        let loadedAccessCode = '';
+        let rotateConfirmArmed = false;
+        let rotateConfirmTimer = null;
         let isRoomLive = false;
         let isRoomNotFound = false;
 
         let unsubRoom = null;
         let unsubEntries = null;
         let unsubProofs = null;
+        let unsubCoordSelf = null;
 
         let activeDiv = 'all';
         let activeStatus = 'all';
@@ -2357,6 +2467,7 @@
         const roomFreezeBtnEl = document.getElementById('room-freeze-btn');
         const resetBtnEl = document.getElementById('reset-btn');
         const sameRosterBtnEl = document.getElementById('same-roster-btn');
+        const accessBtnEl = document.getElementById('access-btn');
         const helpBtnEl = document.getElementById('help-btn');
         const demoBannerEl = document.getElementById('demo-banner');
         const demoCreateRealBtnEl = document.getElementById('demo-create-real-btn');
@@ -2512,6 +2623,29 @@
         const resetCancelBtnEl = document.getElementById('reset-cancel-btn');
         const resetConfirmBtnEl = document.getElementById('reset-confirm-btn');
 
+        const accessModalEl = document.getElementById('access-modal');
+        const accessModalEyebrowEl = document.getElementById('access-modal-eyebrow');
+        const accessModalTitleEl = document.getElementById('access-modal-title');
+        const accessPanelDemoEl = document.getElementById('access-panel-demo');
+        const accessDemoCloseBtnEl = document.getElementById('access-demo-close-btn');
+        const accessPanelCoordEl = document.getElementById('access-panel-coord');
+        const accessCoordDescEl = document.getElementById('access-coord-desc');
+        const accessCodeDisplayEl = document.getElementById('access-code-display');
+        const accessCoordActionsEl = document.getElementById('access-coord-actions');
+        const accessCopyCodeBtnEl = document.getElementById('access-copy-code-btn');
+        const accessRotateBtnEl = document.getElementById('access-rotate-btn');
+        const accessGenerateWrapEl = document.getElementById('access-generate-wrap');
+        const accessGenerateBtnEl = document.getElementById('access-generate-btn');
+        const accessCoordHintEl = document.getElementById('access-coord-hint');
+        const accessCoordErrorEl = document.getElementById('access-coord-error');
+        const accessLeaveBtnEl = document.getElementById('access-leave-btn');
+        const accessCoordCloseBtnEl = document.getElementById('access-coord-close-btn');
+        const accessPanelUnlockEl = document.getElementById('access-panel-unlock');
+        const accessCodeInputEl = document.getElementById('access-code-input');
+        const accessUnlockErrorEl = document.getElementById('access-unlock-error');
+        const accessUnlockCancelBtnEl = document.getElementById('access-unlock-cancel-btn');
+        const accessUnlockSubmitBtnEl = document.getElementById('access-unlock-submit-btn');
+
         const helpModalEl = document.getElementById('help-modal');
         const helpCloseBtnEl = document.getElementById('help-close-btn');
 
@@ -2528,9 +2662,14 @@
         /* ======================================================================
            Role & Status Helpers
            ====================================================================== */
-        function isCoordinator() {
+        function isCreator() {
             if (currentRoomId === 'demo') return true;
             return !!(currentUid && roomData && roomData.coordinatorUid === currentUid);
+        }
+
+        function isCoordinator() {
+            if (currentRoomId === 'demo') return true;
+            return !!(isCreator() || (currentUid && roomData && isCoCoord));
         }
 
         function isRoomClosed() {
@@ -2555,7 +2694,7 @@
         function saveRecentRoom(roomId, data) {
             if (!roomId || roomId === 'demo' || !data) return;
             const list = getRecentRooms().filter((r) => r.roomId !== roomId);
-            const isCoord = !!(currentUid && data.coordinatorUid === currentUid);
+            const isCoord = !!(currentUid && (data.coordinatorUid === currentUid || (roomId === currentRoomId && isCoCoord)));
             list.unshift({
                 roomId,
                 title: data.title || 'Cadet Roll Call',
@@ -2650,6 +2789,7 @@
             if (unsubRoom) { unsubRoom(); unsubRoom = null; }
             if (unsubEntries) { unsubEntries(); unsubEntries = null; }
             if (unsubProofs) { unsubProofs(); unsubProofs = null; }
+            if (unsubCoordSelf) { unsubCoordSelf(); unsubCoordSelf = null; }
         }
 
         function subscribeProofsIfCoordinator() {
@@ -2695,6 +2835,29 @@
 
             const roomRef = doc(db, 'rooms', roomId);
             const entriesRef = collection(db, 'rooms', roomId, 'entries');
+            const coordSelfRef = doc(db, 'rooms', roomId, 'coordinators', uid);
+
+            unsubCoordSelf = onSnapshot(
+                coordSelfRef,
+                (snap) => {
+                    isCoCoord = snap.exists();
+                    if (roomData) {
+                        saveRecentRoom(roomId, roomData);
+                        if (isCoordinator()) {
+                            subscribeProofsIfCoordinator();
+                        } else if (unsubProofs) {
+                            unsubProofs();
+                            unsubProofs = null;
+                            proofsMap = {};
+                            loadedAccessCode = '';
+                        }
+                        renderRoom();
+                    }
+                },
+                (err) => {
+                    console.error('Co-coordinator listener error:', err);
+                }
+            );
 
             unsubRoom = onSnapshot(
                 roomRef,
@@ -2757,6 +2920,8 @@
             roomData = null;
             entriesMap = {};
             proofsMap = {};
+            isCoCoord = false;
+            loadedAccessCode = '';
             isRoomLive = false;
             isRoomNotFound = false;
 
@@ -2808,6 +2973,8 @@
             currentRoomId = cleanId;
             entriesMap = {};
             proofsMap = {};
+            isCoCoord = false;
+            loadedAccessCode = '';
             activeDiv = 'all';
             activeStatus = 'all';
             searchQuery = '';
@@ -2880,7 +3047,12 @@
             document.querySelectorAll('.coord-only').forEach((el) => {
                 el.style.display = (roomData && coord) ? '' : 'none';
             });
-            roomRoleBadgeEl.style.display = (roomData && coord && !isDemo) ? 'inline-flex' : 'none';
+            if (roomData && coord && !isDemo) {
+                roomRoleBadgeEl.textContent = isCreator() ? 'Coordinator' : 'Co-Coordinator';
+                roomRoleBadgeEl.style.display = 'inline-flex';
+            } else {
+                roomRoleBadgeEl.style.display = 'none';
+            }
 
             // Sync status badge
             syncBadgeEl.className = 'tag';
@@ -4122,10 +4294,27 @@
 
             try {
                 await setDoc(doc(db, 'rooms', newRoomId), payload);
+                const newCode = generateAccessCode();
+                let codeSaved = false;
+                try {
+                    await setDoc(doc(db, 'rooms', newRoomId, 'private', 'access'), {
+                        code: newCode,
+                        createdBy: uid,
+                        updatedAt: now
+                    });
+                    codeSaved = true;
+                } catch (codeErr) {
+                    console.error('Access code creation error:', codeErr);
+                }
                 saveRecentRoom(newRoomId, payload);
                 createModalEl.classList.remove('open');
                 openRoom(newRoomId, true);
-                showToast('Roll call room created');
+                if (codeSaved) {
+                    loadedAccessCode = newCode;
+                    openAccessModal({ justCreated: true, preloadedCode: newCode });
+                } else {
+                    showToast('Room created — open Access to set code');
+                }
             } catch (err) {
                 console.error('Create room error:', err);
                 crErrorEl.textContent = formatFirestoreError(err, 'Failed to create room.');
@@ -4485,10 +4674,244 @@
             await resetAllRoomData();
         });
 
+        // Coordinator Access Modal (Secret Code & Co-Coordinators)
+        function resetRotateButton() {
+            rotateConfirmArmed = false;
+            if (rotateConfirmTimer) {
+                clearTimeout(rotateConfirmTimer);
+                rotateConfirmTimer = null;
+            }
+            accessRotateBtnEl.textContent = 'Rotate Code';
+            accessRotateBtnEl.classList.remove('btn-danger-outline');
+        }
+
+        async function openAccessModal(opts = {}) {
+            const justCreated = !!opts.justCreated;
+            const preloadedCode = opts.preloadedCode || '';
+            resetRotateButton();
+            accessCoordErrorEl.textContent = '';
+            accessUnlockErrorEl.textContent = '';
+
+            accessPanelDemoEl.style.display = 'none';
+            accessPanelCoordEl.style.display = 'none';
+            accessPanelUnlockEl.style.display = 'none';
+
+            if (currentRoomId === 'demo') {
+                accessModalEyebrowEl.textContent = 'Coordinator Access';
+                accessModalTitleEl.textContent = 'Demo Mode';
+                accessPanelDemoEl.style.display = 'block';
+                accessModalEl.classList.add('open');
+                return;
+            }
+
+            if (!justCreated && !roomData) {
+                showToast('Still connecting to room...');
+                return;
+            }
+
+            if (justCreated || isCoordinator()) {
+                accessModalEyebrowEl.textContent = justCreated ? 'Room Created' : 'Coordinator Access';
+                accessModalTitleEl.textContent = justCreated ? 'Save Your Coordinator Code' : 'Coordinator Code';
+                accessCoordDescEl.textContent = "Save this code to regain control if you switch phones or clear browser data, or share it privately with a co-coordinator. Do not post it in the cadets' group.";
+                accessPanelCoordEl.style.display = 'block';
+                accessLeaveBtnEl.style.display = (!justCreated && !isCreator() && isCoCoord) ? 'inline-block' : 'none';
+                accessCoordActionsEl.style.display = 'flex';
+                accessGenerateWrapEl.style.display = 'none';
+                accessCoordHintEl.style.display = 'block';
+
+                if (preloadedCode) {
+                    loadedAccessCode = preloadedCode;
+                    accessCodeDisplayEl.textContent = formatAccessCode(preloadedCode);
+                    accessCopyCodeBtnEl.disabled = false;
+                    accessRotateBtnEl.disabled = false;
+                    accessModalEl.classList.add('open');
+                    return;
+                }
+
+                accessCodeDisplayEl.textContent = 'Loading...';
+                accessCopyCodeBtnEl.disabled = true;
+                accessRotateBtnEl.disabled = true;
+                accessModalEl.classList.add('open');
+
+                try {
+                    const snap = await getDoc(doc(db, 'rooms', currentRoomId, 'private', 'access'));
+                    if (snap.exists() && snap.data().code) {
+                        loadedAccessCode = snap.data().code;
+                        accessCodeDisplayEl.textContent = formatAccessCode(loadedAccessCode);
+                        accessCopyCodeBtnEl.disabled = false;
+                        accessRotateBtnEl.disabled = false;
+                    } else {
+                        loadedAccessCode = '';
+                        accessCodeDisplayEl.textContent = 'Not Set';
+                        accessCoordActionsEl.style.display = 'none';
+                        accessCoordHintEl.style.display = 'none';
+                        if (isCreator()) {
+                            accessGenerateWrapEl.style.display = 'flex';
+                        } else {
+                            accessCoordErrorEl.textContent = 'No coordinator code is set for this room yet.';
+                        }
+                    }
+                } catch (err) {
+                    console.error('Load access code error:', err);
+                    accessCodeDisplayEl.textContent = 'Unavailable';
+                    accessCoordErrorEl.textContent = formatFirestoreError(err, 'Could not load coordinator code.');
+                }
+            } else {
+                accessModalEyebrowEl.textContent = 'Coordinator Access';
+                accessModalTitleEl.textContent = 'Enter Coordinator Code';
+                accessCodeInputEl.value = '';
+                accessPanelUnlockEl.style.display = 'block';
+                accessModalEl.classList.add('open');
+                setTimeout(() => accessCodeInputEl.focus(), 30);
+            }
+        }
+
+        accessBtnEl.addEventListener('click', () => openAccessModal());
+        accessDemoCloseBtnEl.addEventListener('click', () => accessModalEl.classList.remove('open'));
+        accessCoordCloseBtnEl.addEventListener('click', () => { resetRotateButton(); accessModalEl.classList.remove('open'); });
+        accessUnlockCancelBtnEl.addEventListener('click', () => accessModalEl.classList.remove('open'));
+
+        accessCopyCodeBtnEl.addEventListener('click', () => {
+            if (!loadedAccessCode) return;
+            copyTextSafe(formatAccessCode(loadedAccessCode));
+            showToast('Coordinator code copied');
+        });
+
+        accessGenerateBtnEl.addEventListener('click', async () => {
+            if (!isCreator() || !currentRoomId || currentRoomId === 'demo') return;
+            accessCoordErrorEl.textContent = '';
+            accessGenerateBtnEl.disabled = true;
+            accessGenerateBtnEl.textContent = 'Generating...';
+            try {
+                const uid = await authReadyPromise;
+                if (!uid) { accessCoordErrorEl.textContent = 'Not connected to server.'; return; }
+                const newCode = generateAccessCode();
+                await setDoc(doc(db, 'rooms', currentRoomId, 'private', 'access'), {
+                    code: newCode,
+                    createdBy: uid,
+                    updatedAt: Date.now()
+                });
+                loadedAccessCode = newCode;
+                accessCodeDisplayEl.textContent = formatAccessCode(newCode);
+                accessGenerateWrapEl.style.display = 'none';
+                accessCoordActionsEl.style.display = 'flex';
+                accessCoordHintEl.style.display = 'block';
+                accessCopyCodeBtnEl.disabled = false;
+                accessRotateBtnEl.disabled = false;
+                showToast('Coordinator code generated');
+            } catch (err) {
+                console.error('Generate code error:', err);
+                accessCoordErrorEl.textContent = formatFirestoreError(err, 'Could not generate code.');
+            } finally {
+                accessGenerateBtnEl.disabled = false;
+                accessGenerateBtnEl.textContent = 'Generate Coordinator Code';
+            }
+        });
+
+        accessRotateBtnEl.addEventListener('click', async () => {
+            if (!isCoordinator() || !currentRoomId || currentRoomId === 'demo') return;
+            accessCoordErrorEl.textContent = '';
+            if (!rotateConfirmArmed) {
+                rotateConfirmArmed = true;
+                accessRotateBtnEl.textContent = 'Confirm New Code?';
+                accessRotateBtnEl.classList.add('btn-danger-outline');
+                rotateConfirmTimer = setTimeout(resetRotateButton, 4000);
+                return;
+            }
+            resetRotateButton();
+            accessRotateBtnEl.disabled = true;
+            accessRotateBtnEl.textContent = 'Rotating...';
+            try {
+                const newCode = generateAccessCode();
+                await updateDoc(doc(db, 'rooms', currentRoomId, 'private', 'access'), {
+                    code: newCode,
+                    updatedAt: Date.now()
+                });
+                loadedAccessCode = newCode;
+                accessCodeDisplayEl.textContent = formatAccessCode(newCode);
+                showToast('New coordinator code generated');
+            } catch (err) {
+                console.error('Rotate code error:', err);
+                accessCoordErrorEl.textContent = formatFirestoreError(err, 'Could not rotate code.');
+            } finally {
+                accessRotateBtnEl.disabled = false;
+                accessRotateBtnEl.textContent = 'Rotate Code';
+            }
+        });
+
+        accessLeaveBtnEl.addEventListener('click', async () => {
+            if (!currentUid || !currentRoomId || isCreator()) return;
+            accessCoordErrorEl.textContent = '';
+            try {
+                await deleteDoc(doc(db, 'rooms', currentRoomId, 'coordinators', currentUid));
+                isCoCoord = false;
+                loadedAccessCode = '';
+                if (unsubProofs) { unsubProofs(); unsubProofs = null; }
+                proofsMap = {};
+                if (roomData) saveRecentRoom(currentRoomId, roomData);
+                renderRoom();
+                accessModalEl.classList.remove('open');
+                showToast('Left coordinator role');
+            } catch (err) {
+                console.error('Leave coordinator role error:', err);
+                accessCoordErrorEl.textContent = formatFirestoreError(err, 'Could not leave coordinator role.');
+            }
+        });
+
+        async function submitCoordinatorCode() {
+            accessUnlockErrorEl.textContent = '';
+            const cleanCode = normalizeAccessCode(accessCodeInputEl.value);
+            if (cleanCode.length < 8 || cleanCode.length > 20) {
+                accessUnlockErrorEl.textContent = 'Enter the 8-character Coordinator Code.';
+                accessCodeInputEl.focus();
+                return;
+            }
+            const uid = await authReadyPromise;
+            if (!uid) {
+                accessUnlockErrorEl.textContent = 'Not connected to server. Check your internet connection.';
+                return;
+            }
+
+            accessUnlockSubmitBtnEl.disabled = true;
+            accessUnlockSubmitBtnEl.textContent = 'Checking...';
+            try {
+                await setDoc(doc(db, 'rooms', currentRoomId, 'coordinators', uid), {
+                    code: cleanCode,
+                    addedAt: Date.now()
+                });
+                isCoCoord = true;
+                subscribeProofsIfCoordinator();
+                if (roomData) saveRecentRoom(currentRoomId, roomData);
+                renderRoom();
+                accessModalEl.classList.remove('open');
+                showToast('Coordinator access unlocked');
+            } catch (err) {
+                console.error('Unlock coordinator error:', err);
+                const codeStr = err && err.code ? String(err.code) : '';
+                if (codeStr.includes('permission-denied')) {
+                    accessUnlockErrorEl.textContent = 'Incorrect code. Check with the room creator and try again.';
+                } else {
+                    accessUnlockErrorEl.textContent = formatFirestoreError(err, 'Could not verify code.');
+                }
+            } finally {
+                accessUnlockSubmitBtnEl.disabled = false;
+                accessUnlockSubmitBtnEl.textContent = 'Unlock';
+            }
+        }
+
+        accessUnlockSubmitBtnEl.addEventListener('click', submitCoordinatorCode);
+        accessCodeInputEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submitCoordinatorCode();
+            }
+        });
+
         // Backdrop & Escape Close
         const allModals = [
             createModalEl, editEventModalEl, editRosterModalEl, reasonModalEl,
-            lightboxModalEl, shareModalEl, reportModalEl, pdfModalEl, resetModalEl, helpModalEl
+            lightboxModalEl, shareModalEl, reportModalEl, pdfModalEl, resetModalEl,
+            accessModalEl, helpModalEl
         ];
         allModals.forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('open'); }));
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') allModals.forEach((m) => m.classList.remove('open')); });
