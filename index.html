@@ -532,6 +532,41 @@
             font-size: 13.5px;
         }
 
+        .privacy-notice {
+            padding: 10px 12px;
+            border: 1px solid var(--border-hairline);
+            border-radius: var(--radius);
+            background-color: var(--bg-subtle);
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--ink-secondary);
+        }
+
+        .privacy-totals {
+            margin-top: 5px;
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--ink-muted);
+        }
+
+        .cleanup-box {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-hairline);
+        }
+
+        .cleanup-title {
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--ink-secondary);
+            margin-bottom: 4px;
+        }
+
         .app-footer {
             padding: 14px 16px;
             text-align: center;
@@ -1460,6 +1495,11 @@
                         No roll call rooms saved on this device. Select <strong>+ Create New Roll Call</strong> to set up your unit's register, or <strong>Try Demo</strong> to test.
                     </div>
                 </div>
+
+                <div class="privacy-notice">
+                    <strong>Privacy:</strong> Fall In counts only anonymous totals (rooms created &amp; responses marked) with no cadet names or device tracking. Demo and test rooms are excluded. Absence proofs are visible only to coordinators and auto-delete after 7 days.
+                    <div id="home-analytics-totals" class="privacy-totals" style="display:none;"></div>
+                </div>
             </div>
 
             <footer class="app-footer">Built by CDT Vismay B Srinivas</footer>
@@ -1500,6 +1540,7 @@
                         <span id="room-format-badge" class="tag">SD / SW</span>
                         <span id="room-mode-badge" class="tag">Formal</span>
                         <span id="room-role-badge" class="tag" style="display:none;">Coordinator</span>
+                        <span id="room-test-badge" class="tag tag-amber" style="display:none;">Test Room</span>
                     </div>
                 </div>
                 <div id="room-title-display" class="event-batch">1st Year Cadet Roll Call</div>
@@ -1687,6 +1728,10 @@
                     <input type="checkbox" id="cr-prefix-cdt" checked>
                     <span>Prefix unranked names with <strong>CDT</strong></span>
                 </label>
+                <label class="checkbox-row">
+                    <input type="checkbox" id="cr-test-room">
+                    <span>Test / practice room <span style="color:var(--ink-muted);">(exclude from usage totals)</span></span>
+                </label>
                 <div class="field-hint">Numbers, bullets, and WhatsApp characters are stripped automatically. Official NCC ranks (SUO, JUO, SGT, CPL, PO, etc.) are preserved. Max 300 cadets.</div>
             </div>
 
@@ -1851,7 +1896,7 @@
 
             <div id="proof-panel-image">
                 <div class="proof-banner">
-                    Highlight the date and event with a red box before saving.
+                    Highlight the date and event with a red box before saving. Proofs are visible only to coordinators and auto-delete after 7 days.
                 </div>
 
                 <input type="file" id="proof-file-input" accept="image/*" style="display: none;">
@@ -1977,6 +2022,11 @@
                 <button type="button" id="pdf-download-btn" class="btn btn-primary btn-block">Download PDF</button>
                 <button type="button" id="pdf-print-btn" class="btn btn-block">Print / Save as PDF</button>
             </div>
+            <div class="cleanup-box">
+                <div class="cleanup-title">Privacy Cleanup</div>
+                <p id="pdf-cleanup-desc" class="modal-desc" style="margin-bottom:8px;">After saving your PDF, delete uploaded proof images to protect cadet privacy. Attendance &amp; reasons stay intact. Proofs also auto-delete after 7 days.</p>
+                <button type="button" id="pdf-delete-proofs-btn" class="btn btn-danger-outline btn-block">Delete Uploaded Proofs (0)</button>
+            </div>
             <div class="modal-footer end-only">
                 <button type="button" id="pdf-close-btn" class="text-link-btn">Close</button>
             </div>
@@ -1989,7 +2039,8 @@
             <div class="modal-eyebrow is-red">Confirm Reset</div>
             <h2 id="reset-modal-title" class="modal-title">Clear All Attendance &amp; Proofs?</h2>
             <p class="modal-desc">Resets all cadets in this room back to No Response and deletes all uploaded proofs. This cannot be undone.</p>
-            <div class="modal-footer end-only">
+            <div class="modal-footer">
+                <button type="button" id="reset-proofs-only-btn" class="text-link-btn">Delete Proofs Only</button>
                 <div class="modal-actions">
                     <button type="button" id="reset-cancel-btn" class="btn">Cancel</button>
                     <button type="button" id="reset-confirm-btn" class="btn btn-danger-solid">Reset All</button>
@@ -2095,7 +2146,8 @@
             updateDoc,
             deleteDoc,
             onSnapshot,
-            writeBatch
+            writeBatch,
+            increment
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         /* ======================================================================
@@ -2114,6 +2166,8 @@
         const PINNED_CADET_PREFIX = 'fallin_pinned_v1_';
         const DOUBLE_TAP_MS = 280;
         const MAX_PROOF_CHARS = 700000;
+        const PROOF_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+        const TEST_ROOM_RE = /\b(?:test|testing|demo|dummy|sample|trial)\b/i;
         const ACCESS_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
         function generateAccessCode() {
@@ -2417,6 +2471,9 @@
         let loadedAccessCode = '';
         let rotateConfirmArmed = false;
         let rotateConfirmTimer = null;
+        let deleteProofsArmed = false;
+        let deleteProofsTimer = null;
+        let expiredCleanupRunning = false;
         let isRoomLive = false;
         let isRoomNotFound = false;
 
@@ -2458,6 +2515,7 @@
         const recentRoomsCountEl = document.getElementById('recent-rooms-count');
         const recentRoomsListEl = document.getElementById('recent-rooms-list');
         const recentRoomsEmptyEl = document.getElementById('recent-rooms-empty');
+        const homeAnalyticsTotalsEl = document.getElementById('home-analytics-totals');
 
         const backRoomsBtnEl = document.getElementById('back-rooms-btn');
         const syncBadgeEl = document.getElementById('sync-badge');
@@ -2476,6 +2534,7 @@
         const roomFormatBadgeEl = document.getElementById('room-format-badge');
         const roomModeBadgeEl = document.getElementById('room-mode-badge');
         const roomRoleBadgeEl = document.getElementById('room-role-badge');
+        const roomTestBadgeEl = document.getElementById('room-test-badge');
         const roomTitleDisplayEl = document.getElementById('room-title-display');
         const roomEventDisplayEl = document.getElementById('room-event-display');
         const roomDateDisplayEl = document.getElementById('room-date-display');
@@ -2533,6 +2592,7 @@
         const crSingleInputEl = document.getElementById('cr-single-input');
         const crOrderBtns = document.querySelectorAll('[data-cr-order]');
         const crPrefixCdtEl = document.getElementById('cr-prefix-cdt');
+        const crTestRoomEl = document.getElementById('cr-test-room');
         const crErrorEl = document.getElementById('cr-error');
         const crCancelBtnEl = document.getElementById('cr-cancel-btn');
         const crSubmitBtnEl = document.getElementById('cr-submit-btn');
@@ -2616,10 +2676,12 @@
         const pdfModalSummaryEl = document.getElementById('pdf-modal-summary');
         const pdfDownloadBtnEl = document.getElementById('pdf-download-btn');
         const pdfPrintBtnEl = document.getElementById('pdf-print-btn');
+        const pdfDeleteProofsBtnEl = document.getElementById('pdf-delete-proofs-btn');
         const pdfCloseBtnEl = document.getElementById('pdf-close-btn');
         const printContainerEl = document.getElementById('print-report-container');
 
         const resetModalEl = document.getElementById('reset-modal');
+        const resetProofsOnlyBtnEl = document.getElementById('reset-proofs-only-btn');
         const resetCancelBtnEl = document.getElementById('reset-cancel-btn');
         const resetConfirmBtnEl = document.getElementById('reset-confirm-btn');
 
@@ -2681,6 +2743,75 @@
             if (!roomData) return false;
             if (!isRoomClosed()) return true;
             return isCoordinator();
+        }
+
+        /* ======================================================================
+           Privacy-Safe Usage Analytics (Aggregate Totals Only, Excludes Demo/Test)
+           ====================================================================== */
+        function isRoomExcludedFromAnalytics(data, roomId) {
+            if (!roomId || roomId === 'demo' || !data) return true;
+            if (data.isTestRoom === true) return true;
+            const text = `${data.title || ''} ${data.unitName || ''} ${data.eventName || ''}`;
+            return TEST_ROOM_RE.test(text);
+        }
+
+        async function recordAnalyticsEvent(field) {
+            if (field !== 'roomsCreated' && field !== 'responsesMarked') return;
+            try {
+                const uid = await authReadyPromise;
+                if (!uid) return;
+                const ref = doc(db, 'analytics', 'summary');
+                const now = Date.now();
+                try {
+                    await updateDoc(ref, {
+                        [field]: increment(1),
+                        updatedAt: now
+                    });
+                } catch (err) {
+                    const code = err && err.code ? String(err.code) : '';
+                    if (code.includes('not-found')) {
+                        try {
+                            await setDoc(ref, {
+                                roomsCreated: field === 'roomsCreated' ? 1 : 0,
+                                responsesMarked: field === 'responsesMarked' ? 1 : 0,
+                                updatedAt: now
+                            });
+                        } catch (createErr) {
+                            // If another user created it simultaneously, retry atomic increment once
+                            await updateDoc(ref, {
+                                [field]: increment(1),
+                                updatedAt: Date.now()
+                            });
+                        }
+                    }
+                }
+            } catch (e) {
+                // Silent fail — analytics never blocks roll call operations
+            }
+        }
+
+        async function loadHomeAnalyticsSummary() {
+            if (!homeAnalyticsTotalsEl) return;
+            try {
+                const uid = await authReadyPromise;
+                if (!uid) return;
+                const snap = await getDoc(doc(db, 'analytics', 'summary'));
+                if (!snap.exists()) {
+                    homeAnalyticsTotalsEl.style.display = 'none';
+                    return;
+                }
+                const d = snap.data() || {};
+                const rooms = Number(d.roomsCreated) || 0;
+                const responses = Number(d.responsesMarked) || 0;
+                if (rooms >= 3) {
+                    homeAnalyticsTotalsEl.textContent = `Totals: ${rooms.toLocaleString('en-IN')} rooms · ${responses.toLocaleString('en-IN')} responses marked`;
+                    homeAnalyticsTotalsEl.style.display = 'block';
+                } else {
+                    homeAnalyticsTotalsEl.style.display = 'none';
+                }
+            } catch (e) {
+                homeAnalyticsTotalsEl.style.display = 'none';
+            }
         }
 
         /* ======================================================================
@@ -2792,26 +2923,86 @@
             if (unsubCoordSelf) { unsubCoordSelf(); unsubCoordSelf = null; }
         }
 
+        async function cleanupExpiredProofs(roomId, expiredIds) {
+            if (!roomId || roomId === 'demo' || !expiredIds.length || expiredCleanupRunning) return;
+            if (!isCoordinator()) return;
+            expiredCleanupRunning = true;
+            try {
+                const uid = await authReadyPromise;
+                if (!uid || currentRoomId !== roomId) return;
+                const now = Date.now();
+                const entrySnaps = await Promise.all(
+                    expiredIds.map((cadetId) => getDoc(doc(db, 'rooms', roomId, 'entries', cadetId)).catch(() => null))
+                );
+                const ops = [];
+                expiredIds.forEach((cadetId, idx) => {
+                    ops.push({ type: 'delete', ref: doc(db, 'rooms', roomId, 'proofs', cadetId) });
+                    const eSnap = entrySnaps[idx];
+                    if (eSnap && eSnap.exists() && eSnap.data().hasProof) {
+                        ops.push({
+                            type: 'update',
+                            ref: eSnap.ref,
+                            data: {
+                                proofType: 'expired',
+                                hasProof: false,
+                                updatedBy: uid,
+                                updatedAt: now
+                            }
+                        });
+                    }
+                });
+                for (let i = 0; i < ops.length; i += 400) {
+                    const batch = writeBatch(db);
+                    for (const op of ops.slice(i, i + 400)) {
+                        if (op.type === 'delete') batch.delete(op.ref);
+                        else batch.update(op.ref, op.data);
+                    }
+                    await batch.commit();
+                }
+                showToast(`${expiredIds.length} expired ${expiredIds.length === 1 ? 'proof' : 'proofs'} auto-deleted (7-day limit)`);
+            } catch (err) {
+                console.error('Expired proof cleanup error:', err);
+            } finally {
+                expiredCleanupRunning = false;
+            }
+        }
+
         function subscribeProofsIfCoordinator() {
             if (currentRoomId === 'demo' || unsubProofs) return;
             if (!isCoordinator()) return;
 
-            const proofsRef = collection(db, 'rooms', currentRoomId, 'proofs');
+            const watchedRoomId = currentRoomId;
+            const proofsRef = collection(db, 'rooms', watchedRoomId, 'proofs');
             unsubProofs = onSnapshot(
                 proofsRef,
                 (snap) => {
+                    const now = Date.now();
                     const next = {};
+                    const expiredIds = [];
                     snap.forEach((docSnap) => {
                         const d = docSnap.data();
                         if (d && typeof d.imageData === 'string') {
+                            const uploadedAt = Number(d.uploadedAt) || 0;
+                            const expiresAt = Number(d.expiresAt) || (uploadedAt ? uploadedAt + PROOF_TTL_MS : 0);
+                            if (expiresAt > 0 && now >= expiresAt) {
+                                expiredIds.push(docSnap.id);
+                                return;
+                            }
                             next[docSnap.id] = {
                                 imageData: d.imageData,
                                 uploadedBy: d.uploadedBy || '',
-                                uploadedAt: d.uploadedAt || 0
+                                uploadedAt,
+                                expiresAt
                             };
                         }
                     });
                     proofsMap = next;
+                    if (expiredIds.length) {
+                        cleanupExpiredProofs(watchedRoomId, expiredIds);
+                    }
+                    if (pdfModalEl.classList.contains('open')) {
+                        refreshPdfCleanupButton();
+                    }
                     renderRoom();
                 },
                 (err) => {
@@ -2932,6 +3123,7 @@
             homeViewEl.classList.add('active');
             document.title = 'Fall In';
             renderRecentRooms();
+            loadHomeAnalyticsSummary();
             window.scrollTo(0, 0);
         }
 
@@ -3053,6 +3245,8 @@
             } else {
                 roomRoleBadgeEl.style.display = 'none';
             }
+            const showTestTag = !!(roomData && !isDemo && isRoomExcludedFromAnalytics(roomData, currentRoomId));
+            roomTestBadgeEl.style.display = showTestTag ? 'inline-flex' : 'none';
 
             // Sync status badge
             syncBadgeEl.className = 'tag';
@@ -3338,6 +3532,16 @@
                     span.style.fontWeight = '600';
                     span.textContent = 'Geotag to be sent';
                     meta.appendChild(span);
+                } else if (entry.proofType === 'cleared') {
+                    const span = document.createElement('span');
+                    span.style.color = 'var(--ink-muted)';
+                    span.textContent = 'Proof cleared';
+                    meta.appendChild(span);
+                } else if (entry.proofType === 'expired') {
+                    const span = document.createElement('span');
+                    span.style.color = 'var(--ink-muted)';
+                    span.textContent = 'Proof expired (7d)';
+                    meta.appendChild(span);
                 } else {
                     const span = document.createElement('span');
                     span.textContent = 'To be sent';
@@ -3390,6 +3594,7 @@
            Firestore Write Operations (Strict Schema)
            ====================================================================== */
         async function writeEntry(cadetId, status, reason, proofType, hasProof) {
+            const prevStatus = getEntry(cadetId).status;
             const payload = {
                 status,
                 reason: String(reason || '').slice(0, 200),
@@ -3411,6 +3616,11 @@
 
             try {
                 await setDoc(doc(db, 'rooms', currentRoomId, 'entries', cadetId), payload);
+                if (prevStatus === 'none'
+                    && (status === 'attending' || status === 'not_attending')
+                    && !isRoomExcludedFromAnalytics(roomData, currentRoomId)) {
+                    recordAnalyticsEvent('responsesMarked');
+                }
                 return true;
             } catch (err) {
                 console.error('writeEntry error:', err);
@@ -3432,10 +3642,12 @@
         }
 
         async function writeProofAndEntry(cadetId, reason, imageData) {
+            const now = Date.now();
             const proofPayload = {
                 imageData,
                 uploadedBy: currentUid || 'demo',
-                uploadedAt: Date.now()
+                uploadedAt: now,
+                expiresAt: now + PROOF_TTL_MS
             };
 
             if (currentRoomId === 'demo') {
@@ -3473,6 +3685,81 @@
                 console.error('updateRoomFields error:', err);
                 showToast(formatFirestoreError(err, 'Could not update room'));
                 return false;
+            }
+        }
+
+        async function deleteAllProofsOnly() {
+            if (!isCoordinator()) return 0;
+            const now = Date.now();
+
+            if (currentRoomId === 'demo') {
+                const count = Object.keys(proofsMap).length;
+                proofsMap = {};
+                Object.keys(entriesMap).forEach((cid) => {
+                    if (entriesMap[cid] && entriesMap[cid].hasProof) {
+                        entriesMap[cid] = {
+                            ...entriesMap[cid],
+                            proofType: 'cleared',
+                            hasProof: false,
+                            updatedAt: now
+                        };
+                    }
+                });
+                renderRoom();
+                showToast(count ? `Deleted ${count} proof ${count === 1 ? 'image' : 'images'} — attendance kept` : 'No uploaded proofs to delete');
+                return count;
+            }
+
+            try {
+                const uid = await authReadyPromise;
+                if (!uid) { showToast('Not connected to server'); return 0; }
+                const [proofsSnap, entriesSnap] = await Promise.all([
+                    getDocs(collection(db, 'rooms', currentRoomId, 'proofs')),
+                    getDocs(collection(db, 'rooms', currentRoomId, 'entries'))
+                ]);
+
+                const ops = [];
+                let proofCount = 0;
+                proofsSnap.forEach((d) => {
+                    ops.push({ type: 'delete', ref: d.ref });
+                    proofCount++;
+                });
+                entriesSnap.forEach((d) => {
+                    const data = d.data();
+                    if (data && data.hasProof) {
+                        ops.push({
+                            type: 'update',
+                            ref: d.ref,
+                            data: {
+                                proofType: 'cleared',
+                                hasProof: false,
+                                updatedBy: uid,
+                                updatedAt: now
+                            }
+                        });
+                    }
+                });
+
+                if (!ops.length) {
+                    showToast('No uploaded proofs to delete');
+                    return 0;
+                }
+
+                for (let i = 0; i < ops.length; i += 400) {
+                    const batch = writeBatch(db);
+                    for (const op of ops.slice(i, i + 400)) {
+                        if (op.type === 'delete') batch.delete(op.ref);
+                        else batch.update(op.ref, op.data);
+                    }
+                    await batch.commit();
+                }
+
+                showToast(`Deleted ${proofCount} proof ${proofCount === 1 ? 'image' : 'images'} — attendance kept`);
+                return proofCount;
+            } catch (err) {
+                console.error('deleteAllProofsOnly error:', err);
+                showToast(formatFirestoreError(err, 'Could not delete proofs'));
+                return 0;
             }
         }
 
@@ -3977,7 +4264,11 @@
                             y += 10;
                         }
                     } else if (roomData.mode === 'formal') {
-                        docPdf.text(entry.proofType === 'geotag' ? 'Proof :- Geotag to be sent' : 'Proof :- To be sent', marginX, y);
+                        const proofLabel = entry.proofType === 'geotag' ? 'Geotag to be sent'
+                            : entry.proofType === 'cleared' ? 'Cleared'
+                            : entry.proofType === 'expired' ? 'Expired (7-day limit)'
+                            : 'To be sent';
+                        docPdf.text(`Proof :- ${proofLabel}`, marginX, y);
                         y += 8;
                     } else {
                         y += 3;
@@ -4066,7 +4357,11 @@
                     if (entry.proofType === 'image' && entry.hasProof && proofObj && proofObj.imageData) {
                         h += `<div>Proof :-</div><img class="print-proof-img" src="${proofObj.imageData}" alt="Proof">`;
                     } else if (roomData.mode === 'formal') {
-                        h += `<div>Proof :- ${entry.proofType === 'geotag' ? 'Geotag to be sent' : 'To be sent'}</div>`;
+                        const proofLabel = entry.proofType === 'geotag' ? 'Geotag to be sent'
+                            : entry.proofType === 'cleared' ? 'Cleared'
+                            : entry.proofType === 'expired' ? 'Expired (7-day limit)'
+                            : 'To be sent';
+                        h += `<div>Proof :- ${proofLabel}</div>`;
                     }
                     h += '</div>';
                 });
@@ -4178,6 +4473,7 @@
             crErrorEl.textContent = '';
             crCloseInputEl.value = '';
             crDateInputEl.value = getTodayISO();
+            crTestRoomEl.checked = false;
 
             if (prefillFromCurrent && roomData) {
                 crFormat = roomData.format || 'sdsw';
@@ -4272,7 +4568,7 @@
 
             const newRoomId = generateRoomId();
             const now = Date.now();
-            // Exact 16 keys for rooms/{roomId}
+            const isTestRoom = !!crTestRoomEl.checked;
             const payload = {
                 coordinatorUid: uid,
                 title,
@@ -4288,12 +4584,16 @@
                 closed: false,
                 autoCloseAt,
                 autoCloseAtMs,
+                isTestRoom,
                 createdAt: now,
                 updatedAt: now
             };
 
             try {
                 await setDoc(doc(db, 'rooms', newRoomId), payload);
+                if (!isRoomExcludedFromAnalytics(payload, newRoomId)) {
+                    recordAnalyticsEvent('roomsCreated');
+                }
                 const newCode = generateAccessCode();
                 let codeSaved = false;
                 try {
@@ -4644,7 +4944,29 @@
             }
         });
 
-        // Absentees PDF Modal (Coordinator Only)
+        // Absentees PDF Modal & Proof Cleanup (Coordinator Only)
+        function resetDeleteProofsButton() {
+            deleteProofsArmed = false;
+            if (deleteProofsTimer) {
+                clearTimeout(deleteProofsTimer);
+                deleteProofsTimer = null;
+            }
+            refreshPdfCleanupButton();
+        }
+
+        function refreshPdfCleanupButton() {
+            const count = Object.keys(proofsMap).length;
+            pdfDeleteProofsBtnEl.classList.remove('btn-danger-solid');
+            pdfDeleteProofsBtnEl.classList.add('btn-danger-outline');
+            if (count === 0) {
+                pdfDeleteProofsBtnEl.disabled = true;
+                pdfDeleteProofsBtnEl.textContent = 'No Uploaded Proofs';
+            } else {
+                pdfDeleteProofsBtnEl.disabled = false;
+                pdfDeleteProofsBtnEl.textContent = `Delete Uploaded Proofs (${count})`;
+            }
+        }
+
         pdfBtnEl.addEventListener('click', () => {
             if (!isCoordinator() || !roomData) return;
             const fl = getFormatLabels(roomData.format);
@@ -4660,14 +4982,55 @@
                 if (g.hasF) { absParts.push(`${fl.fCode} ${pad2(g.absF.length)}`); noParts.push(`${fl.fCode} ${pad2(g.noF.length)}`); }
                 pdfModalSummaryEl.textContent = `Export ${absT + noT} total (${absT} Not Attending: ${absParts.join(', ')}; ${noT} No Response: ${noParts.join(', ')}) for ${roomData.eventName}${dateStr}.`;
             }
+            resetDeleteProofsButton();
             pdfModalEl.classList.add('open');
         });
-        pdfDownloadBtnEl.addEventListener('click', async () => { pdfModalEl.classList.remove('open'); await generateAbsenteesPDF(); });
-        pdfPrintBtnEl.addEventListener('click', () => { pdfModalEl.classList.remove('open'); triggerPrintFallback(); });
-        pdfCloseBtnEl.addEventListener('click', () => pdfModalEl.classList.remove('open'));
+        pdfDownloadBtnEl.addEventListener('click', async () => {
+            pdfDownloadBtnEl.disabled = true;
+            pdfDownloadBtnEl.textContent = 'Generating PDF...';
+            try {
+                await generateAbsenteesPDF();
+            } finally {
+                pdfDownloadBtnEl.disabled = false;
+                pdfDownloadBtnEl.textContent = 'Download PDF';
+            }
+        });
+        pdfPrintBtnEl.addEventListener('click', () => { resetDeleteProofsButton(); pdfModalEl.classList.remove('open'); triggerPrintFallback(); });
+        pdfCloseBtnEl.addEventListener('click', () => { resetDeleteProofsButton(); pdfModalEl.classList.remove('open'); });
+        pdfDeleteProofsBtnEl.addEventListener('click', async () => {
+            const count = Object.keys(proofsMap).length;
+            if (!isCoordinator() || count === 0) return;
+            if (!deleteProofsArmed) {
+                deleteProofsArmed = true;
+                pdfDeleteProofsBtnEl.textContent = `Confirm Delete ${count} ${count === 1 ? 'Proof' : 'Proofs'}?`;
+                pdfDeleteProofsBtnEl.classList.remove('btn-danger-outline');
+                pdfDeleteProofsBtnEl.classList.add('btn-danger-solid');
+                deleteProofsTimer = setTimeout(resetDeleteProofsButton, 4500);
+                return;
+            }
+            deleteProofsArmed = false;
+            if (deleteProofsTimer) { clearTimeout(deleteProofsTimer); deleteProofsTimer = null; }
+            pdfDeleteProofsBtnEl.disabled = true;
+            pdfDeleteProofsBtnEl.textContent = 'Deleting Proofs...';
+            try {
+                await deleteAllProofsOnly();
+            } finally {
+                resetDeleteProofsButton();
+            }
+        });
 
         // Reset Modal (Coordinator Only)
-        resetBtnEl.addEventListener('click', () => { if (isCoordinator()) resetModalEl.classList.add('open'); });
+        resetBtnEl.addEventListener('click', () => {
+            if (!isCoordinator()) return;
+            const pCount = Object.keys(proofsMap).length;
+            resetProofsOnlyBtnEl.style.display = pCount > 0 ? 'inline-block' : 'none';
+            resetProofsOnlyBtnEl.textContent = `Delete Proofs Only (${pCount})`;
+            resetModalEl.classList.add('open');
+        });
+        resetProofsOnlyBtnEl.addEventListener('click', async () => {
+            resetModalEl.classList.remove('open');
+            await deleteAllProofsOnly();
+        });
         resetCancelBtnEl.addEventListener('click', () => resetModalEl.classList.remove('open'));
         resetConfirmBtnEl.addEventListener('click', async () => {
             resetModalEl.classList.remove('open');
