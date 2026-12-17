@@ -3937,7 +3937,34 @@
             }
             html += `<div class="print-timestamp">Generated on ${escapeHtml(formatIndianDateTime(Date.now()))}</div>`;
             printContainerEl.innerHTML = html;
-            window.print();
+
+            const imgs = Array.from(printContainerEl.querySelectorAll('img'));
+            if (!imgs.length) {
+                window.print();
+                return;
+            }
+
+            const waitForImage = (img) => new Promise((resolve) => {
+                const finish = () => {
+                    if (typeof img.decode === 'function') {
+                        img.decode().catch(() => {}).finally(resolve);
+                    } else {
+                        resolve();
+                    }
+                };
+                if (img.complete) finish();
+                else {
+                    img.addEventListener('load', finish, { once: true });
+                    img.addEventListener('error', resolve, { once: true });
+                }
+            });
+
+            Promise.race([
+                Promise.all(imgs.map(waitForImage)),
+                new Promise((resolve) => setTimeout(resolve, 4000))
+            ]).then(() => {
+                requestAnimationFrame(() => window.print());
+            });
         }
 
         /* ======================================================================
