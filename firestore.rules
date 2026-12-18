@@ -1,0 +1,235 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function roomExists(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId));
+    }
+
+    function getRoomData(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId)).data;
+    }
+
+    function isCreator(roomId) {
+      return roomExists(roomId)
+        && getRoomData(roomId).coordinatorUid == request.auth.uid;
+    }
+
+    function isCoCoordinator(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)/coordinators/$(request.auth.uid));
+    }
+
+    function isCoordinator(roomId) {
+      return isCreator(roomId) || isCoCoordinator(roomId);
+    }
+
+    function isRoomOpen(roomId) {
+      return roomExists(roomId)
+        && getRoomData(roomId).closed == false
+        && (getRoomData(roomId).autoCloseAtMs == 0
+            || request.time.toMillis() < getRoomData(roomId).autoCloseAtMs);
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll([
+          'coordinatorUid', 'title', 'unitName', 'eventName', 'eventDate',
+          'mode', 'format', 'selectedYears', 'sortOrder', 'prefixCdt',
+          'roster', 'closed', 'autoCloseAt', 'autoCloseAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'coordinatorUid', 'title', 'unitName', 'eventName', 'eventDate',
+          'mode', 'format', 'selectedYears', 'sortOrder', 'prefixCdt',
+          'roster', 'closed', 'autoCloseAt', 'autoCloseAtMs',
+          'isTestRoom', 'createdAt', 'updatedAt'
+        ])
+        && data.coordinatorUid is string && data.coordinatorUid.size() > 0 && data.coordinatorUid.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.unitName is string && data.unitName.size() <= 120
+        && data.eventName is string && data.eventName.size() >= 1 && data.eventName.size() <= 120
+        && data.eventDate is string && data.eventDate.size() <= 20
+        && data.mode in ['formal', 'quick']
+        && data.format in ['sdsw', 'jdjw', 'single']
+        && data.selectedYears is list && data.selectedYears.size() <= 3
+        && data.sortOrder in ['alpha', 'pasted']
+        && data.prefixCdt is bool
+        && data.roster is list && data.roster.size() >= 1 && data.roster.size() <= 300
+        && data.closed is bool
+        && data.autoCloseAt is string && data.autoCloseAt.size() <= 40
+        && data.autoCloseAtMs is int && data.autoCloseAtMs >= 0
+        && (!('isTestRoom' in data) || data.isTestRoom is bool)
+        && data.createdAt is int && data.createdAt >= 0
+        && data.updatedAt is int && data.updatedAt >= 0;
+    }
+
+    function isValidEntry(data) {
+      return data.keys().hasAll([
+          'status', 'reason', 'proofType', 'hasProof', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'status', 'reason', 'proofType', 'hasProof', 'updatedBy', 'updatedAt'
+        ])
+        && data.status in ['attending', 'not_attending', 'none']
+        && data.reason is string && data.reason.size() <= 200
+        && data.proofType in ['image', 'geotag', 'later', 'cleared', 'expired', 'none']
+        && data.hasProof is bool
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is int && data.updatedAt >= 0;
+    }
+
+    function isValidProof(data) {
+      return data.keys().hasAll(['imageData', 'uploadedBy', 'uploadedAt', 'expiresAt'])
+        && data.keys().hasOnly(['imageData', 'uploadedBy', 'uploadedAt', 'expiresAt'])
+        && data.imageData is string
+        && data.imageData.size() >= 23
+        && data.imageData.size() <= 700000
+        && data.imageData[0:23] == 'data:image/jpeg;base64,'
+        && data.uploadedBy == request.auth.uid
+        && data.uploadedAt is int && data.uploadedAt >= 0
+        && data.expiresAt is int
+        && data.expiresAt > data.uploadedAt
+        && data.expiresAt <= data.uploadedAt + 604800000;
+    }
+
+    function isValidAccessDoc(data) {
+      return data.keys().hasAll(['code', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'createdBy', 'updatedAt'])
+        && data.code is string
+        && data.code.matches('^[A-Z0-9]{8,20}$')
+        && data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128
+        && data.updatedAt is int && data.updatedAt >= 0;
+    }
+
+    function isValidCoordinatorClaim(data) {
+      return data.keys().hasAll(['code', 'addedAt'])
+        && data.keys().hasOnly(['code', 'addedAt'])
+        && data.code is string
+        && data.code.matches('^[A-Z0-9]{8,20}$')
+        && data.addedAt is int && data.addedAt >= 0;
+    }
+
+    match /analytics/summary {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasAll(['roomsCreated', 'responsesMarked', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['roomsCreated', 'responsesMarked', 'updatedAt'])
+        && request.resource.data.roomsCreated is int
+        && request.resource.data.responsesMarked is int
+        && request.resource.data.roomsCreated >= 0 && request.resource.data.roomsCreated <= 1
+        && request.resource.data.responsesMarked >= 0 && request.resource.data.responsesMarked <= 1
+        && (request.resource.data.roomsCreated + request.resource.data.responsesMarked) == 1
+        && request.resource.data.updatedAt is int && request.resource.data.updatedAt >= 0;
+
+      allow update: if isSignedIn()
+        && request.resource.data.keys().hasAll(['roomsCreated', 'responsesMarked', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['roomsCreated', 'responsesMarked', 'updatedAt'])
+        && request.resource.data.roomsCreated is int
+        && request.resource.data.responsesMarked is int
+        && request.resource.data.roomsCreated >= resource.data.roomsCreated
+        && request.resource.data.roomsCreated <= resource.data.roomsCreated + 1
+        && request.resource.data.responsesMarked >= resource.data.responsesMarked
+        && request.resource.data.responsesMarked <= resource.data.responsesMarked + 1
+        && ((request.resource.data.roomsCreated - resource.data.roomsCreated)
+            + (request.resource.data.responsesMarked - resource.data.responsesMarked)) == 1
+        && request.resource.data.updatedAt is int && request.resource.data.updatedAt >= 0;
+
+      allow delete: if false;
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && roomId.size() >= 1 && roomId.size() <= 40
+        && request.resource.data.coordinatorUid == request.auth.uid
+        && request.resource.data.closed == false
+        && isValidRoom(request.resource.data);
+
+      allow update: if isSignedIn()
+        && (resource.data.coordinatorUid == request.auth.uid || isCoCoordinator(roomId))
+        && request.resource.data.coordinatorUid == resource.data.coordinatorUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidRoom(request.resource.data);
+
+      allow delete: if isSignedIn()
+        && resource.data.coordinatorUid == request.auth.uid;
+
+      match /private/access {
+        allow get: if isSignedIn()
+          && isCoordinator(roomId);
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isCreator(roomId)
+          && request.resource.data.createdBy == request.auth.uid
+          && isValidAccessDoc(request.resource.data);
+
+        allow update: if isSignedIn()
+          && isCoordinator(roomId)
+          && request.resource.data.createdBy == resource.data.createdBy
+          && isValidAccessDoc(request.resource.data);
+
+        allow delete: if isSignedIn()
+          && isCreator(roomId);
+      }
+
+      match /coordinators/{uid} {
+        allow get: if isSignedIn()
+          && (request.auth.uid == uid || isCoordinator(roomId));
+        allow list: if isSignedIn()
+          && isCoordinator(roomId);
+
+        allow create: if isSignedIn()
+          && uid == request.auth.uid
+          && roomExists(roomId)
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/private/access)
+          && isValidCoordinatorClaim(request.resource.data)
+          && request.resource.data.code == get(/databases/$(database)/documents/rooms/$(roomId)/private/access).data.code;
+
+        allow update: if false;
+
+        allow delete: if isSignedIn()
+          && (isCreator(roomId) || request.auth.uid == uid);
+      }
+
+      match /entries/{cadetId} {
+        allow read: if isSignedIn();
+
+        allow create, update: if isSignedIn()
+          && cadetId.size() >= 1 && cadetId.size() <= 64
+          && (isCoordinator(roomId) || isRoomOpen(roomId))
+          && isValidEntry(request.resource.data);
+
+        allow delete: if isSignedIn()
+          && isCoordinator(roomId);
+      }
+
+      match /proofs/{cadetId} {
+        allow read: if isSignedIn()
+          && isCoordinator(roomId);
+
+        allow create: if isSignedIn()
+          && cadetId.size() >= 1 && cadetId.size() <= 64
+          && (isCoordinator(roomId) || isRoomOpen(roomId))
+          && isValidProof(request.resource.data);
+
+        allow update: if isSignedIn()
+          && cadetId.size() >= 1 && cadetId.size() <= 64
+          && (isCoordinator(roomId)
+              || (isRoomOpen(roomId) && resource.data.uploadedBy == request.auth.uid))
+          && isValidProof(request.resource.data);
+
+        allow delete: if isSignedIn()
+          && (isCoordinator(roomId)
+              || (isRoomOpen(roomId) && resource.data.uploadedBy == request.auth.uid));
+      }
+    }
+  }
+}
