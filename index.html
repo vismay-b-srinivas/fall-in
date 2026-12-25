@@ -17,14 +17,17 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='10' fill='%231A1917'/><rect x='6' y='6' width='52' height='52' rx='6' fill='none' stroke='%23F4F3EF' stroke-opacity='0.22' stroke-width='2'/><path d='M18 33 L28 43 L46 21' fill='none' stroke='%23F4F3EF' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round'/><circle cx='48' cy='46' r='4.5' fill='%231F5E3B'/></svg>">
     <!-- jsPDF 2.5.1 for client-side A4 Absentees PDF export (with Print/Save fallback) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
     <style>
         /* ==========================================================================
            Design Tokens — Flat Paper-Register Utilitarian UI
            ========================================================================== */
         :root {
-            --bg-page: #F4F3EF;
+            --bg-page: #F3F1EC;
             --bg-surface: #FFFFFF;
-            --bg-subtle: #FAF9F6;
+            --bg-subtle: #F8F6F1;
 
             --ink-primary: #1A1917;
             --ink-secondary: #5C584F;
@@ -49,9 +52,15 @@
             --amber-bg: #FEF8EC;
             --amber-border: #E8C78A;
 
+            --gold-ink: #7A5C21;
+            --gold-accent: #9E7B34;
+            --gold-border: rgba(158, 123, 52, 0.38);
+            --gold-bg: rgba(158, 123, 52, 0.08);
+
             --radius: 3px;
-            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            --font-display: "Cormorant Garamond", "Palatino Linotype", Georgia, "Times New Roman", serif;
         }
 
         /* ==========================================================================
@@ -115,32 +124,37 @@
         /* Dark Mode Tokens (Saved in localStorage; Print/PDF strictly locked to light) */
         html[data-theme="dark"] {
             color-scheme: dark;
-            --bg-page: #111315;
-            --bg-surface: #181B1F;
-            --bg-subtle: #20242A;
+            --bg-page: #0B0C0E;
+            --bg-surface: #121418;
+            --bg-subtle: #191C22;
 
-            --ink-primary: #ECEBE6;
-            --ink-secondary: #B8B4AA;
-            --ink-muted: #9E9A90;
-            --ink-inverse: #111315;
+            --ink-primary: #F2F0EA;
+            --ink-secondary: #B4B0A6;
+            --ink-muted: #949087;
+            --ink-inverse: #0B0C0E;
 
-            --border-hairline: #2C313A;
-            --border-strong: #4A5260;
-            --border-rule: #ECEBE6;
+            --border-hairline: #232730;
+            --border-strong: #39404F;
+            --border-rule: #E8E6DF;
 
-            --green-ink: #6EE7A8;
-            --green-fill: #1F6F45;
-            --green-bg: #13261C;
-            --green-border: #2C5E44;
+            --green-ink: #6BE0A0;
+            --green-fill: #248452;
+            --green-bg: #112319;
+            --green-border: #26543B;
 
-            --red-ink: #F79494;
-            --red-fill: #B83232;
-            --red-bg: #2A1617;
-            --red-border: #6B2A2C;
+            --red-ink: #F58985;
+            --red-fill: #C73E3A;
+            --red-bg: #261415;
+            --red-border: #5E2628;
 
-            --amber-ink: #F5C36A;
-            --amber-bg: #292114;
-            --amber-border: #6B5124;
+            --amber-ink: #EFC26B;
+            --amber-bg: #241D11;
+            --amber-border: #5C4620;
+
+            --gold-ink: #D8B872;
+            --gold-accent: #C8A45D;
+            --gold-border: rgba(200, 164, 93, 0.36);
+            --gold-bg: rgba(200, 164, 93, 0.09);
         }
 
         html[data-theme="dark"] .btn-primary:hover:not(:disabled) {
@@ -241,6 +255,7 @@
             top: calc(100% + 6px);
             right: 0;
             min-width: 196px;
+            max-width: calc(100vw - 24px);
             background-color: var(--bg-surface);
             border: 1px solid var(--border-strong);
             border-radius: var(--radius);
@@ -254,13 +269,15 @@
             opacity: 0;
             transform: scale(0.92) translateY(-4px);
             pointer-events: none;
-            transition: opacity 120ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+            visibility: hidden;
+            transition: opacity 0.14s ease, transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.14s;
         }
 
         .manage-dropdown.open {
             opacity: 1;
             transform: scale(1) translateY(0);
             pointer-events: auto;
+            visibility: visible;
         }
 
         .manage-item {
@@ -1834,7 +1851,7 @@
             bottom: 68px;
             left: 50%;
             transform: translateX(-50%);
-            z-index: 60;
+            z-index: 1300;
             background-color: var(--ink-primary);
             color: var(--ink-inverse);
             font-family: var(--font-mono);
@@ -2127,7 +2144,7 @@
         .modal-backdrop.open .modal-card,
         .modal-backdrop.open .modal-box,
         .modal-backdrop.is-open .modal-card,
-        .manage-dropdown.is-open,
+        .manage-dropdown.open,
         .name-picker-backdrop.is-open .name-picker-panel {
             animation: fallInPop 120ms ease-out both;
         }
@@ -2143,7 +2160,7 @@
             .modal-backdrop.open .modal-card,
         .modal-backdrop.open .modal-box,
         .modal-backdrop.is-open .modal-card,
-            .manage-dropdown.is-open,
+            .manage-dropdown.open,
             .name-picker-backdrop.is-open .name-picker-panel,
             .cadet-row.is-jump-flash {
                 animation: none !important;
@@ -2437,6 +2454,314 @@
             justify-content: center;
             border-style: dashed;
             color: var(--ink-primary);
+        }
+
+
+        /* ==========================================================================
+           v11 Posh Architectural Register Craft (Light Stationery & Obsidian Dark)
+           ========================================================================== */
+        .brand-title {
+            font-family: var(--font-display);
+            font-weight: 400;
+            font-size: 2rem;
+            line-height: 1.05;
+            letter-spacing: -0.01em;
+        }
+        .room-event-title,
+        .unit-hero-title {
+            letter-spacing: -0.025em;
+        }
+        .summary-count {
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.03em;
+        }
+        .summary-label,
+        .pin-label,
+        .division-header {
+            letter-spacing: 0.08em;
+        }
+
+        /* Subtle stationery elevation on desktop Light Mode */
+        @media (min-width: 741px) {
+            .app-shell {
+                border-radius: 4px;
+                box-shadow: 0 1px 2px rgba(26, 25, 23, 0.04), 0 12px 32px rgba(26, 25, 23, 0.045);
+            }
+        }
+        .unit-event-card {
+            transition: border-color 0.14s ease, background-color 0.14s ease;
+        }
+        .unit-event-card:hover {
+            border-color: var(--border-strong);
+        }
+
+        /* Anodized-aluminum 1px top specular highlights in Obsidian Dark Mode */
+        html[data-theme="dark"] .app-shell {
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 16px 48px rgba(0, 0, 0, 0.55);
+        }
+        html[data-theme="dark"] .unit-event-card,
+        html[data-theme="dark"] .modal-card,
+        html[data-theme="dark"] .manage-dropdown,
+        html[data-theme="dark"] .name-picker-panel {
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 10px 28px rgba(0, 0, 0, 0.45);
+        }
+        html[data-theme="dark"] .unit-event-card.status-attending {
+            box-shadow: inset 3px 0 0 var(--green-fill), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+        }
+        html[data-theme="dark"] .unit-event-card.status-not-attending {
+            box-shadow: inset 3px 0 0 var(--red-fill), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+        }
+        html[data-theme="dark"] .bottom-bar-outer {
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+        .search-input {
+            background-color: var(--bg-surface);
+        }
+        html[data-theme="dark"] .search-input,
+        html[data-theme="dark"] .form-input,
+        html[data-theme="dark"] .form-textarea,
+        html[data-theme="dark"] .form-select {
+            background-color: var(--bg-surface);
+            color: var(--ink-primary);
+            border-color: var(--border-strong);
+        }
+        html[data-theme="dark"] .btn-primary {
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+
+        /* Tactile mechanical micro-press & crisp focus-visible rings */
+        .btn:active:not(:disabled),
+        .nav-btn:active:not(:disabled),
+        .mark-btn:active:not(:disabled),
+        .pin-picker-trigger:active {
+            transform: scale(0.985);
+        }
+        .btn:focus-visible,
+        .nav-btn:focus-visible,
+        .mark-btn:focus-visible,
+        .manage-item:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 3.5px var(--ink-primary);
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .btn:active:not(:disabled),
+            .nav-btn:active:not(:disabled),
+            .mark-btn:active:not(:disabled),
+            .pin-picker-trigger:active {
+                transform: none;
+            }
+        }
+
+
+        /* ==========================================================================
+           v12 Royal Regimental & Luxury Chronograph Craft
+           (Obsidian & Champagne Gold Dark Mode + Archival Ivory & Antique Brass Light)
+           ========================================================================== */
+
+        /* 2px Brushed Champagne-Gold / Antique-Brass Crown Rule */
+        .app-shell {
+            border-top: 2px solid var(--gold-accent);
+        }
+        .modal-card,
+        .name-picker-panel {
+            border-top: 2px solid var(--gold-accent);
+        }
+
+        /* Editorial Serif Display Hierarchy */
+        .home-title,
+        .brand-title {
+            font-family: var(--font-display);
+            font-weight: 600;
+            font-size: 2.15rem;
+            line-height: 1.02;
+            letter-spacing: 0.01em;
+        }
+        .home-sub,
+        .home-subtitle,
+        .brand-sub {
+            color: var(--gold-ink);
+            letter-spacing: 0.16em;
+            font-weight: 600;
+        }
+        .event-name,
+        .room-event-title,
+        .unit-hero-title {
+            font-family: var(--font-display);
+            font-weight: 600;
+            font-size: 1.85rem;
+            line-height: 1.12;
+            letter-spacing: -0.01em;
+        }
+        .event-unit,
+        .room-unit-name,
+        .unit-eyebrow,
+        .modal-eyebrow {
+            color: var(--gold-ink);
+            letter-spacing: 0.14em;
+            font-weight: 600;
+        }
+        .modal-title,
+        .unit-event-title {
+            font-family: var(--font-display);
+            font-weight: 600;
+            font-size: 1.28rem;
+            letter-spacing: 0;
+        }
+
+        /* Bespoke Regimental Double-Hairline Masthead Divider */
+        .home-header,
+        .masthead-bar {
+            border-bottom: 1px solid var(--gold-border);
+            box-shadow: 0 3px 0 var(--bg-surface), 0 4px 0 var(--border-hairline);
+            margin-bottom: 4px;
+        }
+
+        /* Chronograph-Grade KPI Strip */
+        .summary-strip {
+            background-color: var(--bg-subtle);
+            border-top: 1px solid var(--border-hairline);
+            border-bottom: 1px solid var(--gold-border);
+        }
+        .summary-cell {
+            padding: 16px 10px 14px;
+        }
+        .summary-label {
+            font-size: 0.66rem;
+            letter-spacing: 0.12em;
+            color: var(--ink-muted);
+        }
+        .summary-count {
+            font-size: 2rem;
+            font-weight: 600;
+            line-height: 1.1;
+            margin: 4px 0 3px;
+        }
+        .summary-sub {
+            font-size: 0.7rem;
+            letter-spacing: 0.04em;
+        }
+
+        /* Refined YOU Bar & Searchable Name Picker with Subtle Gold Accent */
+        .pin-label {
+            color: var(--gold-ink);
+            font-weight: 700;
+            letter-spacing: 0.12em;
+        }
+        .pin-picker-trigger.is-pinned-active {
+            border-color: var(--gold-accent);
+            box-shadow: inset 2px 0 0 var(--gold-accent);
+        }
+        .pin-picker-trigger:hover {
+            border-color: var(--gold-accent);
+        }
+        .name-picker-item.is-selected {
+            background: var(--gold-bg);
+            box-shadow: inset 3px 0 0 var(--gold-accent);
+        }
+        .name-picker-group-hdr {
+            color: var(--gold-ink);
+            letter-spacing: 0.12em;
+        }
+        .name-picker-group-hdr.has-divider {
+            border-top: 1px solid var(--gold-border);
+        }
+
+        /* Division Tabs & Status Filters — Crisp Sovereign Contrast */
+        .division-tab.active,
+        .status-pill.active {
+            border-color: var(--gold-accent);
+        }
+        .division-header {
+            letter-spacing: 0.12em;
+        }
+        .cadet-row.is-pinned {
+            background-color: var(--gold-bg);
+        }
+        .pin-tag {
+            border-color: var(--gold-border);
+            color: var(--gold-ink);
+            background-color: var(--gold-bg);
+        }
+
+        /* Home Cards & Unit Hub Cards — Bespoke Luxury Ledger Framing */
+        .home-panel,
+        .recent-rooms-box,
+        .privacy-note {
+            border-color: var(--border-hairline);
+        }
+        .recent-rooms-header {
+            letter-spacing: 0.12em;
+        }
+        .unit-event-card {
+            padding: 16px;
+            border-radius: 4px;
+            border-color: var(--border-hairline);
+        }
+        .unit-event-card:hover {
+            border-color: var(--gold-border);
+        }
+        .unit-pick-name-cta {
+            border-color: var(--gold-border);
+            color: var(--gold-ink);
+            background-color: var(--gold-bg);
+            font-weight: 600;
+        }
+        .unit-pick-name-cta:hover {
+            border-color: var(--gold-accent);
+        }
+
+        /* Obsidian & Champagne Gold Dark Mode Fine Details */
+        html[data-theme="dark"] {
+            --bg-page: #090A0D;
+            --bg-surface: #111318;
+            --bg-subtle: #171A21;
+        }
+        html[data-theme="dark"] .btn-primary {
+            background-color: #EFE9DC;
+            border-color: #D8B872;
+            color: #090A0D;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+        }
+        html[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+            background-color: #FAF6EC;
+            border-color: #E8CA82;
+            color: #090A0D;
+        }
+        html[data-theme="dark"] .nav-btn:hover:not(:disabled),
+        html[data-theme="dark"] .btn:not(.btn-primary):hover:not(:disabled) {
+            border-color: var(--gold-border);
+        }
+        html[data-theme="dark"] .home-footer {
+            color: var(--gold-ink);
+            border-top-color: var(--gold-border);
+            letter-spacing: 0.04em;
+        }
+
+        /* Archival Ivory & Antique Brass Light Mode Fine Details */
+        html:not([data-theme="dark"]) .btn-primary {
+            background-color: #181715;
+            border-color: #181715;
+            color: #F7F4EC;
+        }
+        html:not([data-theme="dark"]) .btn-primary:hover:not(:disabled) {
+            background-color: #262420;
+            border-color: var(--gold-accent);
+        }
+        html:not([data-theme="dark"]) .home-footer {
+            color: var(--gold-ink);
+            border-top-color: var(--gold-border);
+            letter-spacing: 0.03em;
+        }
+
+        /* Print / Absentees PDF strictly locked to pure white paper & black ink */
+        @media print {
+            .app-shell,
+            .home-header,
+            .masthead-bar {
+                border-top: none !important;
+                box-shadow: none !important;
+            }
         }
 
     </style>
@@ -6952,6 +7277,35 @@
             document.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
         }
 
+        function positionManageDropdown(btn, drop) {
+            if (!btn || !drop) return;
+            drop.style.left = '';
+            drop.style.right = '';
+            drop.style.transformOrigin = 'top right';
+            const vw = window.innerWidth;
+            const btnRect = btn.getBoundingClientRect();
+            const dropW = Math.min(drop.offsetWidth || 210, vw - 24);
+            const margin = 12;
+
+            // Default right-aligned to button's right edge; flip left-aligned if that clips left edge
+            const rightAlignedLeft = btnRect.right - dropW;
+            if (rightAlignedLeft < margin) {
+                let leftOffset = 0;
+                // If left-aligned would clip right edge, shift left just enough to stay inside [margin, vw - margin]
+                const overflowRight = (btnRect.left + dropW) - (vw - margin);
+                if (overflowRight > 0) {
+                    leftOffset = Math.max(-(btnRect.left - margin), -overflowRight);
+                }
+                drop.style.right = 'auto';
+                drop.style.left = leftOffset + 'px';
+                drop.style.transformOrigin = 'top left';
+            } else {
+                drop.style.left = 'auto';
+                drop.style.right = '0px';
+                drop.style.transformOrigin = 'top right';
+            }
+        }
+
         function wireManageDropdown(btnId, dropId) {
             const btn = document.getElementById(btnId);
             const drop = document.getElementById(dropId);
@@ -6961,12 +7315,26 @@
                 const willOpen = !drop.classList.contains('open');
                 closeAllDropdowns();
                 if (willOpen) {
+                    positionManageDropdown(btn, drop);
                     drop.classList.add('open');
                     btn.setAttribute('aria-expanded', 'true');
                 }
             });
-            drop.addEventListener('click', () => closeAllDropdowns());
+            drop.addEventListener('click', (e) => {
+                if (e.target.closest('.manage-item')) closeAllDropdowns();
+            });
         }
+        window.addEventListener('resize', () => {
+            const pairs = [
+                ['manage-menu-btn', 'manage-dropdown'],
+                ['unit-manage-btn', 'unit-manage-dropdown']
+            ];
+            pairs.forEach(([bId, dId]) => {
+                const b = document.getElementById(bId);
+                const d = document.getElementById(dId);
+                if (b && d && d.classList.contains('open')) positionManageDropdown(b, d);
+            });
+        });
         wireManageDropdown('manage-menu-btn', 'manage-dropdown');
         wireManageDropdown('unit-manage-btn', 'unit-manage-dropdown');
         document.addEventListener('click', () => closeAllDropdowns());
