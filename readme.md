@@ -1,61 +1,43 @@
 <div align="center">
 
+<br />
+
+<img src="./icon-192.png" width="54" height="54" alt="Fall In icon" />
+
+<br />
+<br />
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.png" />
-  <img src="./assets/banner-light.png" width="100%" alt="Fall In — NCC Roll Call" />
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/wordmark-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/wordmark-light.png" />
+  <img src="./assets/wordmark-light.png" width="230" alt="Fall In — NCC Roll Call" />
 </picture>
+
+<p>Real-time NCC parade attendance, private red-box absence proofs, and print-ready A4 absentee reports.</p>
+
+<p>
+  <a href="https://vismay-b-srinivas.github.io/fall-in/"><strong>Live App</strong></a>
+  &nbsp;&nbsp;&middot;&nbsp;&nbsp;
+  <a href="https://vismay-b-srinivas.github.io/fall-in/?room=demo"><strong>Interactive Demo</strong></a>
+  &nbsp;&nbsp;&middot;&nbsp;&nbsp;
+  <a href="./firestore.rules"><strong>Firestore Security Rules</strong></a>
+</p>
 
 <br />
 
-<p>
-  <a href="https://vismay-b-srinivas.github.io/fall-in/"><strong>Live App ↗</strong></a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="https://vismay-b-srinivas.github.io/fall-in/?room=demo"><strong>Interactive Demo ↗</strong></a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="./firestore.rules"><strong>Firestore Security Rules ↗</strong></a>
-</p>
-
-<p>
-  <sub>Zero logins · Works inside WhatsApp's in-app browser · Live with NCC cadets · Light &amp; Dark Mode · Installable PWA</sub>
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/showcase-hero-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/showcase-hero-light.png" />
+  <img src="./assets/showcase-hero-light.png" width="100%" alt="Fall In — Home Hub, Multi-Event Unit Hubs, and Live Attendance Register" />
+</picture>
 
 </div>
 
 ---
 
-<table width="100%">
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="./assets/shot-home.png" width="100%" alt="Fall In Home Hub and Multi-Event Unit Hubs in Light Mode" />
-      <br />
-      <sub><strong>1. Home &amp; Unit Hubs</strong> — Warm Ivory ledger</sub>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <img src="./assets/shot-register.png" width="100%" alt="Live Roll Call Register with KPI counts and attendance buttons in Dark Mode" />
-      <br />
-      <sub><strong>2. Live Attendance Register</strong> — Real-time counts &amp; ✓/✗ marking</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="./assets/shot-proof.png" width="100%" alt="Interactive Red-Box Proof Highlighter in Dark Mode" />
-      <br />
-      <sub><strong>3. Red-Box Proof Editor</strong> — On-canvas highlight &amp; compression</sub>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <img src="./assets/shot-pdf.png" width="100%" alt="Generated A4 Absentees PDF with embedded proof" />
-      <br />
-      <sub><strong>4. A4 Absentees PDF</strong> — Print-locked white paper</sub>
-    </td>
-  </tr>
-</table>
-
----
-
 ## Why It Exists
 
-Before an NCC parade, attendance usually runs on WhatsApp polls and scattered direct messages. Non-respondents disappear in chat silence, absence proofs arrive uncropped across dozens of DMs, and coordinators spend **30–45 minutes** manually assembling an Absentees PDF.
+Before an NCC parade, attendance usually runs on WhatsApp polls and scattered direct messages. Non-respondents disappear in chat silence, absence proofs arrive uncropped across dozens of DMs, and coordinators spend **30–45 minutes** manually stitching an Absentees PDF.
 
 | Stage | WhatsApp Polls & DMs | **Fall In** |
 | :--- | :--- | :--- |
@@ -67,36 +49,41 @@ Before an NCC parade, attendance usually runs on WhatsApp polls and scattered di
 
 ---
 
+## From Red-Box Proof to A4 PDF
+
+When a cadet marks `✗`, they attach a timetable, medical slip, or ticket and drag directly on screen to highlight the date and event in red. Coordinators export the entire batch's watermark-free A4 Absentees PDF—complete with counts, reasons, scaled proofs, geotag lists, and non-respondents—in a single tap.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/showcase-workflow-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/showcase-workflow-light.png" />
+  <img src="./assets/showcase-workflow-light.png" width="100%" alt="Fall In — Red-Box Proof Editor to Generated A4 Absentees PDF" />
+</picture>
+
+</div>
+
+---
+
 ## How It Works
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>For Cadets</h3>
-      <ul>
-        <li><strong>No logins or app install</strong> — opens directly from WhatsApp using silent Firebase Anonymous Authentication.</li>
-        <li><strong>Mistap-proof register</strong> — explicit <code>✓</code> (Attending) and <code>✗</code> (Not Attending) buttons, smart cadet-name confirmation popup, widened division dividers, and searchable <strong>Pin Your Name</strong> (<code>You</code> bar).</li>
-        <li><strong>Red-Box Proof Highlighter</strong> — attach a timetable, medical slip, or ticket and drag on screen to highlight the date and event in red before submitting.</li>
-        <li><strong>Day and night ready</strong> — Warm Ivory Light Mode, low-glare Dark Mode, and standalone PWA install support.</li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <h3>For Coordinators</h3>
-      <ul>
-        <li><strong>Multi-Event Unit Hub</strong> — manage any number of concurrent parades, camps, or rehearsals under one permanent link with live <em>"X of Y answered"</em> progress.</li>
-        <li><strong>Universal NCC Support</strong> — handles <strong>SD / SW</strong> (3 years), <strong>JD / JW</strong> (2 years), and <strong>Single List</strong> squads, preserves official ranks (<code>SUO</code>, <code>JUO</code>, <code>SGT</code>, <code>CPL</code>), and reuses rosters in one tap.</li>
-        <li><strong>Watermark-free A4 PDF</strong> — exports numbered absentees, reasons, scaled red-boxed proofs, geotag lists, and <code>No Response</code> counts on print-locked white paper, with a native <strong>Print / Save as PDF</strong> fallback.</li>
-        <li><strong>Co-Coordinator Handoff</strong> — shareable <code>XXXX-XXXX</code> secret codes with one-tap rotation, consolidated <strong>Manage</strong> menu, and hold-to-confirm protection on destructive actions.</li>
-      </ul>
-    </td>
-  </tr>
-</table>
+### For Cadets
+* **Zero logins or app install:** Opens directly from WhatsApp using silent Firebase Anonymous Authentication.
+* **Mistap-proof register:** Explicit `✓` (Attending) and `✗` (Not Attending) buttons, a smart cadet-name confirmation popup, widened division dividers, and a searchable **Pin Your Name** (`You`) bar.
+* **Red-Box Proof Highlighter:** Upload a screenshot and drag on the canvas to frame the date and event in red before saving.
+* **Built for day and night:** Warm Ivory paper register for sunlight legibility, low-glare Dark Mode for late-night roll calls, and standalone PWA install support.
+
+### For Coordinators
+* **Multi-Event Unit Hub:** Run any number of concurrent parades, camps, or rehearsals under one permanent link with a shared roster and live *"X of Y answered"* progress.
+* **Universal NCC support:** Works for **SD / SW** (3 years), **JD / JW** (2 years), and **Single List** squads, preserves official ranks (`SUO`, `JUO`, `SGT`, `CPL`), and reuses rosters in one tap.
+* **Print-locked A4 PDF:** Exports clean white-paper reports even when Dark Mode is active, paired with a native **Print / Save as PDF** fallback for restricted in-app browsers.
+* **Co-Coordinator handoff & safe controls:** Shareable `XXXX-XXXX` secret codes with one-tap rotation, consolidated **Manage** menu, and hold-to-confirm protection on destructive actions.
 
 ---
 
 ## Architecture & Security Model
 
-The browser is treated as untrusted. Sensitive absence proofs are isolated in their own Firestore subcollection and enforced server-side in [`firestore.rules`](./firestore.rules), not just hidden in the UI.
+The browser is treated as untrusted. Sensitive absence proofs are isolated in their own Firestore subcollection and enforced server-side in [`firestore.rules`](./firestore.rules), rather than merely hidden in the interface.
 
 ```mermaid
 flowchart LR
@@ -148,7 +135,7 @@ Parade roll calls run on congested 4G inside WhatsApp's built-in WebView. Servin
 
 <br />
 
-In-app browsers frequently block `Blob` downloads and crash on multi-megabyte phone photos. Fall In resizes and compresses proofs client-side on an HTML5 `<canvas>` (max 900 px, baking red-box highlights directly into the JPEG) and pairs `jsPDF` with an image-decoded `@media print` fallback (`img.decode()` before `window.print()`) locked to white paper even in Dark Mode.
+In-app browsers frequently block `Blob` downloads and stall on multi-megabyte phone photos. Fall In resizes and compresses proofs client-side on an HTML5 `<canvas>` (max 900 px, baking red-box highlights directly into the JPEG) and pairs `jsPDF` with an image-decoded `@media print` fallback (`img.decode()` before `window.print()`) locked to white paper even in Dark Mode.
 
 </details>
 
@@ -186,21 +173,21 @@ Each cadet writes atomically to `rooms/{roomId}/entries/{cadetId}` rather than u
 ```text
 fall-in/
 ├── assets/
-│   ├── banner-light.png  # Adaptive masthead (GitHub Light Mode)
-│   ├── banner-dark.png   # Adaptive masthead (GitHub Dark Mode)
-│   ├── shot-home.png     # Home Hub & Unit Hubs (Light Mode)
-│   ├── shot-register.png # Live Attendance Register (Dark Mode)
-│   ├── shot-proof.png    # Red-Box Proof Highlighter (Dark Mode)
-│   └── shot-pdf.png      # Generated A4 Absentees PDF (sample)
-├── index.html            # Minified production build (GitHub Pages)
-├── firestore.rules       # Server-enforced Firestore security rules
-├── manifest.json         # Standalone PWA manifest
-├── sw.js                 # Network-first service worker
-├── 404.html              # Theme-aware fallback page
-├── icon-192.png          # App icon (standard)
-├── icon-512.png          # App icon (maskable)
-├── LICENSE               # All Rights Reserved
-└── readme.md             # Project documentation
+│   ├── wordmark-light.png          # Transparent serif wordmark (Light Mode)
+│   ├── wordmark-dark.png           # Transparent serif wordmark (Dark Mode)
+│   ├── showcase-hero-light.png     # Studio Hero Showcase (Light Mode)
+│   ├── showcase-hero-dark.png      # Studio Hero Showcase (Dark Mode)
+│   ├── showcase-workflow-light.png # Proof-to-PDF Showcase (Light Mode)
+│   └── showcase-workflow-dark.png  # Proof-to-PDF Showcase (Dark Mode)
+├── index.html                      # Minified production build (GitHub Pages)
+├── firestore.rules                 # Server-enforced Firestore security rules
+├── manifest.json                   # Standalone PWA manifest
+├── sw.js                           # Network-first service worker
+├── 404.html                        # Theme-aware fallback page
+├── icon-192.png                    # App icon (standard)
+├── icon-512.png                    # App icon (maskable)
+├── LICENSE                         # All Rights Reserved
+└── readme.md                       # Project documentation
 ```
 
 ---
