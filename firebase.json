@@ -1,0 +1,16 @@
+{
+  "hosting": {
+    "site": "fall-in",
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "firestore.rules",
+      "README.md",
+      "LICENSE",
+      "SECURITY.md",
+      "**/.*",
+      "**/node_modules/**"
+    ]
+  }
+}
